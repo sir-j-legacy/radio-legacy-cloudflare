@@ -158,7 +158,7 @@
     <button id="playBtn" title="Play / Pause" aria-label="Play or pause the radio">
       <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
     </button>
-    <audio id="audio" preload="none" src="https://hello.citrus3.com:2020/public/radiolegacy"></audio>
+    <audio id="audio" preload="none" src="https://hello.citrus3.com:8000/stream"></audio>
   </div>
 
   <!-- links -->
@@ -221,7 +221,7 @@
 <script>
 (function () {
   'use strict';
-  var STREAM = 'https://hello.citrus3.com:2020/public/radiolegacy';
+  var STREAM = 'https://hello.citrus3.com:8000/stream';
   var PALETTE = [
     ['#facc15', 'yellow'], ['#fb923c', 'orange'], ['#ef4444', 'red'],
     ['#f472b6', 'pink'], ['#a78bfa', 'purple'], ['#38bdf8', 'blue'],
@@ -269,9 +269,13 @@
   var PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
   var PAUSE_SVG = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
   playBtn.addEventListener('click', function () {
-    if (audio.paused) { audio.play().catch(function () {}); }
+    if (audio.paused) {
+      if (audio.error) { audio.load(); }
+      audio.play().catch(function () {});
+    }
     else { audio.pause(); }
   });
+  audio.addEventListener('error', function () { playBtn.classList.remove('playing'); });
   audio.addEventListener('play', function () { playBtn.classList.add('playing'); playIcon.innerHTML = PAUSE_SVG; });
   audio.addEventListener('pause', function () { playBtn.classList.remove('playing'); playIcon.innerHTML = PLAY_SVG; });
   $('refreshBtn').addEventListener('click', function () { location.reload(); });
