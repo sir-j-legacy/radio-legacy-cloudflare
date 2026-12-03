@@ -1,0 +1,16 @@
+name = "radio-legacy"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-03"
+
+# Chat storage: ONE KV namespace, binding CHAT_KV.
+# Create it first (see README.md), then replace the placeholder IDs below
+# with the real ones from the Cloudflare dashboard / wrangler output.
+[[kv_namespaces]]
+binding = "CHAT_KV"
+id = "REPLACE_WITH_YOUR_KV_ID"
+preview_id = "REPLACE_WITH_YOUR_KV_PREVIEW_ID"
+
+# Custom domain radiochat.sir-j.shop is NOT set here.
+# Pages custom domains are added in the dashboard:
+# Workers & Pages > radio-legacy > Custom domains > Set up a custom domain.
+# (Free plan, no credit card.) See README.md step 4.

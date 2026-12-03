@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>RADIO LEGACY</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: #000; color: #d6d9de;
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  a { color: #fff; text-decoration: none; font-weight: bold; }
+  button { font-family: inherit; cursor: pointer; background: none; border: none; color: inherit; }
+  :root { --silver: #d6d9de; --red: #ef4444; --green: #22c55e; --blue: #60a5fa; }
+
+  .wrap { width: 100%; max-width: 640px; height: 100%; display: flex; flex-direction: column; padding: 0 12px 8px; }
+
+  /* ---- logo (placeholder shield, text-free) ---- */
+  .logo { display: flex; justify-content: center; padding: 2px 0 4px; flex: none; }
+  .shield { width: 92px; height: 92px; }
+  .shield svg { width: 100%; height: 100%; display: block; }
+
+  /* ---- play button ---- */
+  .player { display: flex; justify-content: center; flex: none; padding: 2px 0 6px; }
+  #playBtn {
+    width: 100%; max-width: 420px; height: 64px;
+    border: 2px solid #fff; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    background: transparent;
+  }
+  #playBtn.playing { border-color: var(--red); }
+  #playBtn svg { width: 30px; height: 30px; fill: #fff; }
+  #playBtn.playing svg { fill: var(--red); }
+
+  /* ---- links row ---- */
+  .links {
+    flex: none; display: grid; grid-template-columns: 1fr auto 1fr;
+    align-items: center; padding: 2px 0 6px;
+    font-size: 15px; letter-spacing: .5px;
+  }
+  .links a:first-child { justify-self: start; }
+  .links a:last-child { justify-self: end; }
+  .links button { color: #fff; font-weight: bold; font-size: 15px; letter-spacing: .5px; }
+
+  /* ---- top bar ---- */
+  .topbar { flex: none; border-top: 1px solid #222; padding: 4px 0 2px; }
+  .topbar .userow {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; min-height: 20px;
+  }
+  .topbar .userow .spacer { flex: 1; }
+  .topbar .username { font-size: 13px; font-weight: bold; }
+  .topbar .useremail { font-size: 11px; color: #9aa0a8; }
+  .topbar .userow button { font-weight: bold; font-size: 13px; }
+  .blue { color: var(--blue); }
+  .red { color: var(--red); }
+  .chathead { text-align: center; padding: 2px 0 4px; }
+  .chathead span, .chathead button {
+    font-size: 18px; font-weight: bold; letter-spacing: 2px; color: var(--green);
+  }
+  .chathead button.owner { color: var(--red); }
+
+  /* ---- login ---- */
+  .login { flex: 1; overflow-y: auto; text-align: center; padding-top: 10px; }
+  .login h2 { font-size: 17px; font-weight: 600; margin-bottom: 14px; color: var(--silver); }
+  .roles { display: flex; gap: 10px; justify-content: center; margin-bottom: 14px; }
+  .roles button {
+    border: 1px solid #555; border-radius: 6px; padding: 10px 18px;
+    font-size: 16px; font-weight: bold; color: var(--silver); background: #111;
+  }
+  .roles button.active { border-color: #fff; color: #fff; }
+  .palette { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  .palette button {
+    width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent;
+  }
+  .palette button.active { border-color: #fff; transform: scale(1.15); }
+  .palette-label { font-size: 13px; color: #9aa0a8; margin-bottom: 6px; }
+  .login form { display: flex; flex-direction: column; gap: 10px; max-width: 340px; margin: 0 auto; }
+  .login input {
+    background: #111; border: 1px solid #444; border-radius: 6px; color: var(--silver);
+    font-size: 16px; padding: 10px 12px; width: 100%; text-align: center;
+  }
+  .login input::placeholder { color: #777; }
+  .login .hint { font-size: 12px; color: #9aa0a8; min-height: 15px; }
+  .login .submit {
+    background: #fff; color: #000; font-weight: bold; font-size: 16px;
+    border-radius: 6px; padding: 11px; margin-top: 2px;
+  }
+  .error { color: var(--red); font-size: 14px; margin-top: 8px; min-height: 18px; }
+
+  /* ---- chat ---- */
+  .chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #messages { flex: 1; overflow-y: auto; min-height: 0; padding: 4px 0; }
+  .msg { padding: 6px 0; border-bottom: 1px solid #141414; }
+  .msg .row { display: flex; gap: 10px; align-items: flex-start; }
+  .msg .name { font-size: 18px; font-weight: bold; white-space: nowrap; flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+  .msg .text { font-size: 18px; flex: 1; text-align: right; overflow-wrap: anywhere; }
+  .msg .quote { font-size: 13px; color: #9aa0a8; text-align: right; padding: 2px 0; overflow-wrap: anywhere; }
+  .msg .actions { display: flex; justify-content: flex-end; gap: 14px; padding-top: 2px; }
+  .msg .actions button { padding: 2px; line-height: 0; }
+  .msg .actions svg { width: 17px; height: 17px; }
+  .msg .confirm { text-align: right; font-size: 14px; padding-top: 4px; }
+  .msg .confirm button { font-weight: bold; margin-left: 10px; }
+  .msg .editbox { text-align: right; padding-top: 4px; }
+  .msg .editbox textarea {
+    width: 100%; background: #111; border: 1px solid #444; border-radius: 6px;
+    color: var(--silver); font-size: 16px; padding: 8px; font-family: inherit;
+  }
+  .msg .editbox button { font-weight: bold; margin-left: 10px; margin-top: 6px; font-size: 14px; }
+  .replybar {
+    flex: none; display: none; font-size: 13px; color: #9aa0a8;
+    padding: 4px 0; align-items: center; gap: 8px;
+  }
+  .replybar.show { display: flex; }
+  .replybar span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .replybar button { color: var(--red); font-weight: bold; font-size: 16px; }
+  .composer { flex: none; display: flex; gap: 8px; padding-top: 6px; }
+  .composer input {
+    flex: 1; background: #111; border: 1px solid #444; border-radius: 6px;
+    color: var(--silver); font-size: 16px; padding: 10px 12px; min-width: 0;
+  }
+  .composer button {
+    background: #fff; color: #000; font-weight: bold; border-radius: 6px; padding: 0 16px; font-size: 15px;
+  }
+  .posterror { color: var(--red); font-size: 13px; min-height: 16px; padding-top: 2px; text-align: center; }
+
+  /* ---- kicked notice ---- */
+  .kicked {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 20px; background: #000;
+  }
+  .kicked p { font-size: 22px; font-weight: bold; line-height: 1.5; letter-spacing: 1px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- logo -->
+  <div class="logo" aria-hidden="true">
+    <div class="shield">
+      <svg viewBox="0 0 100 100">
+        <path d="M50 3 L92 14 V52 C92 76 74 92 50 98 C26 92 8 76 8 52 V14 Z" fill="#111" stroke="#d6d9de" stroke-width="3"/>
+        <g fill="#d6d9de">
+          <rect x="28" y="44" width="5" height="16" rx="2"/>
+          <rect x="38" y="36" width="5" height="32" rx="2"/>
+          <rect x="48" y="28" width="5" height="48" rx="2"/>
+          <rect x="58" y="36" width="5" height="32" rx="2"/>
+          <rect x="68" y="44" width="5" height="16" rx="2"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- player -->
+  <div class="player">
+    <button id="playBtn" title="Play / Pause" aria-label="Play or pause the radio">
+      <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <audio id="audio" preload="none" src="https://hello.citrus3.com:2020/public/radiolegacy"></audio>
+  </div>
+
+  <!-- links -->
+  <div class="links">
+    <a href="https://hello.citrus3.com:2020/public/radiolegacy" target="_blank" rel="noopener">PAGE</a>
+    <button id="refreshBtn" type="button">REFRESH</button>
+    <a href="https://sir-j.shop" target="_blank" rel="noopener">SIRJ.SHOP</a>
+  </div>
+
+  <!-- top bar -->
+  <div class="topbar" id="topbar">
+    <div class="userow" id="userRow">
+      <span id="loadingLabel">Loading</span>
+      <span class="spacer"></span>
+    </div>
+    <div class="chathead" id="chatHead"></div>
+  </div>
+
+  <!-- login -->
+  <div class="login hidden" id="loginView">
+    <h2>How do you want to sign in to chat?</h2>
+    <div class="roles">
+      <button type="button" id="roleMod">Moderator</button>
+      <button type="button" id="roleLis">Listener</button>
+    </div>
+    <div id="paletteWrap" class="hidden">
+      <div class="palette-label">Choose a colour for your name and text</div>
+      <div class="palette" id="palette"></div>
+    </div>
+    <form id="loginForm">
+      <div id="emailField" class="hidden"><input id="emailInput" type="email" placeholder="E-mail" autocomplete="email"></div>
+      <input id="nameInput" type="text" placeholder="Chat name" autocomplete="off" maxlength="30">
+      <div class="hint" id="nameHint"></div>
+      <button class="submit" type="submit" id="loginSubmit">Confirm and sign in</button>
+    </form>
+    <div class="error" id="loginError"></div>
+  </div>
+
+  <!-- chat -->
+  <div class="chat hidden" id="chatView">
+    <div id="messages"></div>
+    <div class="replybar" id="replyBar"><span id="replyLabel"></span><button type="button" id="replyCancel" title="Cancel reply">&#10005;</button></div>
+    <div class="composer">
+      <input id="msgInput" type="text" placeholder="Write a message..." autocomplete="off" maxlength="500">
+      <button type="button" id="sendBtn">Send</button>
+    </div>
+    <div class="posterror" id="postError"></div>
+  </div>
+
+  <!-- kicked notice -->
+  <div class="kicked hidden" id="kickedView"><p id="kickedText"></p></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var STREAM = 'https://hello.citrus3.com:2020/public/radiolegacy';
+  var PALETTE = [
+    ['#facc15', 'yellow'], ['#fb923c', 'orange'], ['#ef4444', 'red'],
+    ['#f472b6', 'pink'], ['#a78bfa', 'purple'], ['#38bdf8', 'blue'],
+    ['#2dd4bf', 'turquoise'], ['#4ade80', 'green'], ['#a3e635', 'lime'],
+    ['#b45309', 'brown'],
+  ];
+
+  // ---- swear words (normalised: lowercase, no diacritics) ----
+  var SWEAR = new Set([
+    'fuck', 'fucker', 'fucking', 'fucked', 'motherfucker', 'shit', 'shitty', 'shithead',
+    'bitch', 'bitches', 'bastard', 'cunt', 'dick', 'cock', 'pussy', 'whore', 'slut',
+    'wank', 'wanker', 'bollocks', 'asshole', 'arsehole', 'prick', 'twat', 'douchebag',
+    'kurva', 'kurvo', 'kurvy', 'kurvit', 'pica', 'pici', 'pico', 'picu', 'pice',
+    'prdel', 'prdele', 'prdeli', 'hovno', 'hovna', 'sracka', 'srac', 'curak', 'curaci',
+    'kokot', 'kokote', 'kokoti', 'mrdat', 'mrda', 'mrdka', 'mrdko', 'kunda', 'kundy',
+    'zmrd', 'zmrde', 'jebat', 'jebnout', 'srat', 'chuj', 'chuje',
+  ]);
+  function normWord(w) {
+    return w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  function maskSwear(text) {
+    return String(text).replace(/[A-Za-zÀ-ž]+/g, function (word) {
+      return SWEAR.has(normWord(word)) ? '*'.repeat(word.length) : word;
+    });
+  }
+
+  // ---- state ----
+  var token = localStorage.getItem('rl_token') || null;
+  var me = null;            // {nick, role, email, color}
+  var messages = [];
+  var role = 'moderator';   // login choice
+  var pickedColor = PALETTE[0][0];
+  var replyToId = null;
+  var replyToNick = null;
+  var emailAutofill = true;
+  var kicked = null;        // {text, color}
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // ---- player (manual only, no autoplay) ----
+  var audio = $('audio'), playBtn = $('playBtn'), playIcon = $('playIcon');
+  var PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
+  var PAUSE_SVG = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+  playBtn.addEventListener('click', function () {
+    if (audio.paused) { audio.play().catch(function () {}); }
+    else { audio.pause(); }
+  });
+  audio.addEventListener('play', function () { playBtn.classList.add('playing'); playIcon.innerHTML = PAUSE_SVG; });
+  audio.addEventListener('pause', function () { playBtn.classList.remove('playing'); playIcon.innerHTML = PLAY_SVG; });
+  $('refreshBtn').addEventListener('click', function () { location.reload(); });
+
+  // ---- API ----
+  function api(path, opts) {
+    return fetch(path, opts).then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); });
+  }
+  function apiPost(path, data) {
+    return api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  }
+
+  // ---- top bar ----
+  function renderTopbar() {
+    var row = $('userRow'), head = $('chatHead');
+    head.innerHTML = '';
+    if (!me) {
+      row.innerHTML = '<span>Loading</span><span class="spacer"></span>';
+      head.innerHTML = '<span>&lt;CHAT&gt;</span>';
+      return;
+    }
+    var isOwner = me.role === 'moderator' && me.nick.toLowerCase() === 'sir-j';
+    var nameHtml = '<span class="username" style="color:' + esc(me.color) + '">' + esc(me.nick) + '</span>';
+    var emailHtml = me.role === 'moderator' && me.email
+      ? '<span class="useremail">' + esc(me.email) + '</span>' : '';
+    var changeLabel = me.role === 'moderator' ? 'CHANGE' : 'CHANGE';
+    var cls = isOwner ? 'red' : 'blue';
+    row.innerHTML = nameHtml + emailHtml +
+      '<span class="spacer"></span>' +
+      '<button type="button" id="changeBtn" class="' + cls + '">CHANGE</button>' +
+      '<button type="button" id="leaveBtn" class="' + cls + '">LEAVE</button>';
+    $('changeBtn').addEventListener('click', onChange);
+    $('leaveBtn').addEventListener('click', onLeave);
+    if (isOwner) {
+      var b = document.createElement('button');
+      b.className = 'owner'; b.type = 'button'; b.textContent = '<CHAT>';
+      b.addEventListener('click', onOwnerClear);
+      head.appendChild(b);
+    } else {
+      head.innerHTML = '<span>&lt;CHAT&gt;</span>';
+    }
+  }
+
+  var clearArmed = false;
+  function onOwnerClear(e) {
+    var btn = e.currentTarget;
+    if (!clearArmed) {
+      clearArmed = true;
+      btn.textContent = 'DELETE ALL?';
+      setTimeout(function () { clearArmed = false; btn.textContent = '<CHAT>'; }, 4000);
+      return;
+    }
+    clearArmed = false;
+    btn.textContent = '<CHAT>';
+    apiPost('/api/clear', { token: token }).then(function () { poll(); });
+  }
+
+  function onLeave() {
+    if (token) apiPost('/api/logout', { token: token });
+    token = null; me = null;
+    localStorage.removeItem('rl_token');
+    showLogin();
+  }
+  function onChange() {
+    if (!me) return;
+    if (me.role === 'moderator') {
+      var email = prompt('New e-mail:', me.email || '');
+      if (email === null) return;
+      apiPost('/api/change', { token: token, email: email }).then(function (r) {
+        if (r.body.session) { me = r.body.session; renderTopbar(); }
+      });
+    } else {
+      var name = prompt('New name:', me.nick);
+      if (name === null || !name.trim()) return;
+      apiPost('/api/change', { token: token, nick: name.trim() }).then(function (r) {
+        if (r.status === 403 && r.body.notice) { showKicked(r.body.notice); return; }
+        if (r.body.session) { me = r.body.session; renderTopbar(); poll(); }
+      });
+    }
+  }
+
+  // ---- views ----
+  function showLogin() {
+    $('loginView').classList.remove('hidden');
+    $('chatView').classList.add('hidden');
+    $('kickedView').classList.add('hidden');
+    renderTopbar();
+    selectRole(role);
+  }
+  function showChat() {
+    $('loginView').classList.add('hidden');
+    $('chatView').classList.remove('hidden');
+    $('kickedView').classList.add('hidden');
+    renderTopbar();
+  }
+  function showKicked(notice) {
+    kicked = notice;
+    token = null; me = null;
+    localStorage.removeItem('rl_token');
+    $('loginView').classList.add('hidden');
+    $('chatView').classList.add('hidden');
+    $('kickedView').classList.remove('hidden');
+    var p = $('kickedText');
+    p.textContent = notice.text;
+    p.style.color = notice.color === 'red' ? '#ef4444' : '#ffffff';
+    renderTopbar();
+  }
+
+  // ---- login form ----
+  function selectRole(r) {
+    role = r;
+    $('roleMod').classList.toggle('active', r === 'moderator');
+    $('roleLis').classList.toggle('active', r === 'listener');
+    $('emailField').classList.toggle('hidden', r !== 'moderator');
+    $('paletteWrap').classList.toggle('hidden', r !== 'listener');
+    $('loginSubmit').textContent = r === 'moderator' ? 'Confirm and sign in' : 'Confirm and start chat';
+  }
+  $('roleMod').addEventListener('click', function () { selectRole('moderator'); });
+  $('roleLis').addEventListener('click', function () { selectRole('listener'); });
+
+  var paletteEl = $('palette');
+  PALETTE.forEach(function (c) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.style.background = c[0];
+    b.title = c[1];
+    b.addEventListener('click', function () {
+      pickedColor = c[0];
+      Array.prototype.forEach.call(paletteEl.children, function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+    });
+    paletteEl.appendChild(b);
+  });
+  paletteEl.children[0].classList.add('active');
+
+  $('emailInput').addEventListener('input', function () {
+    var v = $('emailInput').value;
+    var nick = v.split('@')[0] || '';
+    if (emailAutofill && role === 'moderator') {
+      $('nameInput').value = nick;
+      $('nameHint').textContent = nick ? 'Name from e-mail: ' + nick : '';
+    }
+  });
+  $('nameInput').addEventListener('input', function () { emailAutofill = false; $('nameHint').textContent = ''; });
+
+  $('loginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var nick = $('nameInput').value.trim();
+    var email = $('emailInput').value.trim();
+    if (!nick) { $('loginError').textContent = 'Please enter a name.'; return; }
+    if (role === 'moderator' && !email) { $('loginError').textContent = 'Please enter an e-mail.'; return; }
+    apiPost('/api/login', { role: role, nick: nick, email: email, color: pickedColor }).then(function (r) {
+      if (r.status === 403 && r.body.notice) { showKicked(r.body.notice); return; }
+      if (!r.body.session) { $('loginError').textContent = r.body.error || 'Sign-in failed.'; return; }
+      token = r.body.session.token;
+      me = r.body.session;
+      if (token) localStorage.setItem('rl_token', token);
+      $('loginError').textContent = '';
+      showChat();
+      poll();
+    });
+  });
+
+  // ---- messages ----
+  function viewerIsModerator() { return me && me.role === 'moderator'; }
+  function displayText(m) {
+    var t = m.text;
+    if (!viewerIsModerator()) t = maskSwear(t);
+    return t;
+  }
+  function displayReply(r) {
+    if (!r) return null;
+    return viewerIsModerator() ? r.text : maskSwear(r.text);
+  }
+
+  var ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>';
+  var ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+  var ICON_REPLY = '<svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
+
+  function renderMessages() {
+    var box = $('messages');
+    var scrollTop = box.scrollTop;
+    box.innerHTML = '';
+    messages.forEach(function (m) {
+      var wrap = document.createElement('div');
+      wrap.className = 'msg';
+      var nameColor = m.color || '#d6d9de';
+      var textColor = m.color || '#d6d9de';
+      var html = '<div class="row"><span class="name" style="color:' + esc(nameColor) + '">' + esc(m.nick) + '</span>' +
+        '<span class="text" style="color:' + esc(textColor) + '">' + esc(displayText(m)) + '</span></div>';
+      if (m.replyTo) {
+        html += '<div class="quote">Reply to ' + esc(m.replyTo.nick) + ': ' + esc(displayReply(m.replyTo) || '') + '</div>';
+      }
+      wrap.innerHTML = html;
+
+      var actions = document.createElement('div');
+      actions.className = 'actions';
+      var isOwn = me && m.nick === me.nick;
+      if (isOwn) {
+        var eb = document.createElement('button');
+        eb.type = 'button'; eb.title = 'Edit'; eb.innerHTML = ICON_EDIT;
+        eb.addEventListener('click', function () { startEdit(m, wrap); });
+        actions.appendChild(eb);
+        var db = document.createElement('button');
+        db.type = 'button'; db.title = 'Delete'; db.innerHTML = ICON_DEL;
+        db.addEventListener('click', function () { askDelete(m, wrap); });
+        actions.appendChild(db);
+      }
+      var rb = document.createElement('button');
+      rb.type = 'button'; rb.title = 'Reply'; rb.innerHTML = ICON_REPLY;
+      rb.addEventListener('click', function () {
+        replyToId = m.id; replyToNick = m.nick;
+        $('replyLabel').textContent = 'You are replying to a message from ' + m.nick + ': ' + displayText(m);
+        $('replyBar').classList.add('show');
+        $('msgInput').focus();
+      });
+      actions.appendChild(rb);
+      wrap.appendChild(actions);
+      box.appendChild(wrap);
+    });
+    box.scrollTop = scrollTop;
+  }
+
+  function startEdit(m, wrap) {
+    var box = document.createElement('div');
+    box.className = 'editbox';
+    box.innerHTML = '<textarea rows="2">' + esc(m.text) + '</textarea><br>' +
+      '<button type="button" class="save" style="color:#4ade80">SAVE</button>' +
+      '<button type="button" class="cancel">CANCEL</button>';
+    wrap.appendChild(box);
+    var ta = box.querySelector('textarea');
+    ta.focus();
+    box.querySelector('.cancel').addEventListener('click', function () { box.remove(); });
+    box.querySelector('.save').addEventListener('click', function () {
+      apiPost('/api/messages/' + m.id + '/edit', { token: token, text: ta.value }).then(function () { poll(); });
+    });
+  }
+  function askDelete(m, wrap) {
+    var box = document.createElement('div');
+    box.className = 'confirm';
+    box.innerHTML = 'Really delete? <button type="button" class="yes" style="color:#ef4444">Yes</button>' +
+      '<button type="button" class="no">No</button>';
+    wrap.appendChild(box);
+    box.querySelector('.no').addEventListener('click', function () { box.remove(); });
+    box.querySelector('.yes').addEventListener('click', function () {
+      apiPost('/api/messages/' + m.id + '/delete', { token: token }).then(function () { poll(); });
+    });
+  }
+
+  $('replyCancel').addEventListener('click', function () {
+    replyToId = null; replyToNick = null;
+    $('replyBar').classList.remove('show');
+  });
+
+  function sendMessage() {
+    var input = $('msgInput');
+    var text = input.value.trim();
+    if (!text || !me) return;
+    apiPost('/api/messages', { token: token, text: text, replyToId: replyToId }).then(function (r) {
+      if (r.status === 401) { onLeave(); return; }
+      if (r.body.banned) {
+        $('postError').textContent = r.body.banned.name + ' has been banned for ' + r.body.banned.hours + ' hours.';
+      } else if (r.body.error) {
+        $('postError').textContent = r.body.error;
+      } else {
+        $('postError').textContent = '';
+      }
+      input.value = '';
+      replyToId = null; replyToNick = null;
+      $('replyBar').classList.remove('show');
+      poll();
+    });
+  }
+  $('sendBtn').addEventListener('click', sendMessage);
+  $('msgInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendMessage(); });
+
+  // ---- polling ----
+  var pollTimer = null;
+  function poll() {
+    if (!token || !me) return;
+    fetch('/api/state?token=' + encodeURIComponent(token))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.me) {
+          // Logged out / kicked (server dropped the session).
+          if (data.kicked) { showKicked(data.kicked); return; }
+          // Session expired: check ban status by trying state again is not possible;
+          // fall back to login screen.
+          token = null; me = null;
+          localStorage.removeItem('rl_token');
+          showLogin();
+          return;
+        }
+        me = data.me;
+        messages = data.messages || [];
+        renderMessages();
+        renderTopbar();
+      })
+      .catch(function () { /* keep old messages on screen if a refetch fails */ });
+  }
+  setInterval(function () {
+    if (token && me && !document.hidden) poll();
+  }, 5000);
+
+  // ---- boot ----
+  if (token) {
+    fetch('/api/state?token=' + encodeURIComponent(token))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.me) { me = data.me; messages = data.messages || []; showChat(); renderMessages(); }
+        else if (data.kicked) { showKicked(data.kicked); }
+        else { token = null; localStorage.removeItem('rl_token'); showLogin(); }
+      })
+      .catch(function () { showLogin(); });
+  } else {
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>

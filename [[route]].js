@@ -1,0 +1,268 @@
+// RADIO LEGACY — Cloudflare Pages Function (catch-all for /api/*)
+// Faithful port of ~/workspace/radio-legacy-public/server.js (Node, data.json)
+// to Cloudflare Pages Functions + one KV namespace (CHAT_KV).
+//
+// Differences from the original, by design:
+//  - Storage is one KV key ("state") holding the whole db JSON
+//    { messages, bans, sessions, kicked, lastPurgeDay }, instead of data.json.
+//  - There is no long-running process: no setInterval. The midnight purge
+//    (Europe/Prague) runs at the start of every API request instead.
+//  - KV is eventually consistent and writes are not atomic: two writes that
+//    arrive at the same instant can overwrite each other (last write wins).
+//    For a small chat this is acceptable; see README.md "Limits".
+//  - crypto.randomUUID() is the Workers global, same values as Node's.
+//
+// API shapes, status codes, error strings and ban rules are identical to
+// the original, so public/index.html works unchanged.
+
+const OWNER_NICK = 'sir-j'; // case-insensitive
+const BAN_MODERATOR_MS = 24 * 60 * 60 * 1000;
+const BAN_OWNER_MS = 72 * 60 * 60 * 1000;
+const STATE_KEY = 'state';
+
+function emptyDb() {
+  return { messages: [], bans: [], sessions: [], kicked: {}, lastPurgeDay: null };
+}
+
+async function loadState(env) {
+  try {
+    const raw = await env.CHAT_KV.get(STATE_KEY);
+    if (!raw) return emptyDb();
+    const parsed = JSON.parse(raw);
+    return Object.assign(emptyDb(), parsed);
+  } catch (_) {
+    return emptyDb();
+  }
+}
+
+async function saveState(env, db) {
+  await env.CHAT_KV.put(STATE_KEY, JSON.stringify(db));
+}
+
+function pragueDateString(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Prague', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(d); // YYYY-MM-DD
+}
+
+function midnightPurgeIfNeeded(db) {
+  const today = pragueDateString();
+  if (db.lastPurgeDay !== today) {
+    if (db.lastPurgeDay !== null && db.messages.length > 0) {
+      db.messages = [];
+    }
+    db.lastPurgeDay = today;
+    return true; // caller must save
+  }
+  return false;
+}
+
+function isOwner(session) {
+  return session && session.role === 'moderator' && session.nick.toLowerCase() === OWNER_NICK;
+}
+function isModerator(session) {
+  return session && session.role === 'moderator';
+}
+function findBan(db, nick) {
+  const now = Date.now();
+  db.bans = db.bans.filter((b) => b.until > now);
+  return db.bans.find((b) => b.name.toLowerCase() === String(nick).toLowerCase()) || null;
+}
+function getSession(db, token) {
+  if (!token) return null;
+  return db.sessions.find((s) => s.token === token) || null;
+}
+function kickedNotice(byOwner) {
+  return byOwner
+    ? { text: 'YOU HAVE JUST BEEN KICKED OUT OF THE CHAT BY THE OWNER OF THE RADIO FOR 72 HOURS!!!', color: 'red' }
+    : { text: 'YOU HAVE JUST BEEN KICKED OUT OF THE CHAT BY A MODERATOR FOR 24 HOURS!', color: 'white' };
+}
+function publicSession(s) {
+  if (!s) return null;
+  return { nick: s.nick, role: s.role, email: s.email, color: s.color };
+}
+function publicMessages(db) {
+  // Newest first. Stored whole; masking happens in the browser per viewer.
+  return [...db.messages].reverse();
+}
+
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
+
+async function readBody(request) {
+  try {
+    return await request.json();
+  } catch (_) {
+    return {};
+  }
+}
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  if (!env.CHAT_KV) {
+    return json({ error: 'CHAT_KV binding is missing. Create the KV namespace and bind it as CHAT_KV.' }, 500);
+  }
+
+  const url = new URL(request.url);
+  const method = request.method;
+  const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
+
+  const db = await loadState(env);
+  let dirty = midnightPurgeIfNeeded(db);
+
+  const save = async () => { await saveState(env, db); };
+  // Persist a purge even if the route below turns out to be unknown.
+  if (dirty) await save();
+
+  // ---- state (poll) ----
+  if (method === 'GET' && url.pathname === '/api/state') {
+    const token = url.searchParams.get('token');
+    const me = getSession(db, token);
+    if (token && !me) {
+      // Session gone: logged out, or just kicked/banned live.
+      const notice = (db.kicked && db.kicked[token]) || null;
+      if (notice) { delete db.kicked[token]; await save(); }
+      return json({ me: null, messages: publicMessages(db), kicked: notice });
+    }
+    return json({ me: publicSession(me), messages: publicMessages(db) });
+  }
+
+  // ---- login ----
+  if (method === 'POST' && url.pathname === '/api/login') {
+    const b = await readBody(request);
+    const role = b.role === 'moderator' ? 'moderator' : 'listener';
+    const nick = String(b.nick || '').trim();
+    if (!nick) return json({ error: 'Name is required.' }, 400);
+    const ban = findBan(db, nick);
+    if (ban) {
+      await save();
+      return json({ error: 'banned', notice: kickedNotice(ban.byOwner), until: ban.until }, 403);
+    }
+    const email = role === 'moderator' ? String(b.email || '').trim() : '';
+    let color;
+    if (role === 'moderator') {
+      color = nick.toLowerCase() === OWNER_NICK ? '#ef4444' : '#ffffff';
+    } else {
+      color = String(b.color || '#facc15');
+    }
+    const session = { token: crypto.randomUUID(), nick, role, email, color };
+    db.sessions.push(session);
+    await save();
+    return json({ session: Object.assign({ token: session.token }, publicSession(session)) });
+  }
+
+  // ---- logout ----
+  if (method === 'POST' && url.pathname === '/api/logout') {
+    const b = await readBody(request);
+    db.sessions = db.sessions.filter((s) => s.token !== b.token);
+    await save();
+    return json({ ok: true });
+  }
+
+  // ---- change (moderator: e-mail only; listener: name only) ----
+  if (method === 'POST' && url.pathname === '/api/change') {
+    const b = await readBody(request);
+    const me = getSession(db, b.token);
+    if (!me) return json({ error: 'Not signed in.' }, 401);
+    if (me.role === 'moderator') {
+      me.email = String(b.email || '').trim();
+    } else {
+      const newNick = String(b.nick || '').trim();
+      if (!newNick) return json({ error: 'Name is required.' }, 400);
+      const ban = findBan(db, newNick);
+      if (ban) return json({ error: 'banned', notice: kickedNotice(ban.byOwner), until: ban.until }, 403);
+      const oldNick = me.nick;
+      me.nick = newNick;
+      db.messages.forEach((m) => { if (m.nick === oldNick) m.nick = newNick; });
+    }
+    await save();
+    return json({ session: publicSession(me) });
+  }
+
+  // ---- post a message (or a BAN command) ----
+  if (method === 'POST' && url.pathname === '/api/messages') {
+    const b = await readBody(request);
+    const me = getSession(db, b.token);
+    if (!me) return json({ error: 'Not signed in.' }, 401);
+    const text = String(b.text || '').trim();
+    if (!text) return json({ error: 'Message is empty.' }, 400);
+
+    // BAN command: "ban <name>", any letter case, moderators only.
+    const banMatch = text.match(/^ban\s+(.+)$/i);
+    if (banMatch && isModerator(me)) {
+      const target = banMatch[1].trim();
+      const byOwner = isOwner(me);
+      const hours = byOwner ? 72 : 24;
+      const until = Date.now() + (byOwner ? BAN_OWNER_MS : BAN_MODERATOR_MS);
+      db.bans = db.bans.filter((x) => x.name.toLowerCase() !== target.toLowerCase());
+      db.bans.push({ name: target, until, byOwner });
+      // Log the person out immediately (all their sessions) and remember
+      // the notice so their next poll shows it.
+      db.sessions.filter((s) => s.nick.toLowerCase() === target.toLowerCase())
+        .forEach((s) => { db.kicked[s.token] = kickedNotice(byOwner); });
+      db.sessions = db.sessions.filter((s) => s.nick.toLowerCase() !== target.toLowerCase());
+      await save();
+      return json({ banned: { name: target, hours, byOwner } });
+    }
+
+    let replyTo = null;
+    if (b.replyToId) {
+      const orig = db.messages.find((m) => m.id === b.replyToId);
+      if (orig) replyTo = { nick: orig.nick, text: orig.text };
+    }
+    const msg = {
+      id: crypto.randomUUID(),
+      nick: me.nick,
+      role: me.role,
+      color: me.color,
+      text,
+      replyTo,
+      ts: Date.now(),
+    };
+    db.messages.push(msg);
+    await save();
+    return json({ message: msg });
+  }
+
+  // ---- edit own message ----
+  if (method === 'POST' && parts[0] === 'api' && parts[1] === 'messages' && parts[3] === 'edit') {
+    const b = await readBody(request);
+    const me = getSession(db, b.token);
+    if (!me) return json({ error: 'Not signed in.' }, 401);
+    const msg = db.messages.find((m) => m.id === parts[2]);
+    if (!msg) return json({ error: 'Message not found.' }, 404);
+    if (msg.nick !== me.nick) return json({ error: 'You can only edit your own messages.' }, 403);
+    msg.text = String(b.text || '').trim();
+    await save();
+    return json({ message: msg });
+  }
+
+  // ---- delete own message ----
+  if (method === 'POST' && parts[0] === 'api' && parts[1] === 'messages' && parts[3] === 'delete') {
+    const b = await readBody(request);
+    const me = getSession(db, b.token);
+    if (!me) return json({ error: 'Not signed in.' }, 401);
+    const idx = db.messages.findIndex((m) => m.id === parts[2]);
+    if (idx === -1) return json({ error: 'Message not found.' }, 404);
+    if (db.messages[idx].nick !== me.nick) return json({ error: 'You can only delete your own messages.' }, 403);
+    db.messages.splice(idx, 1);
+    await save();
+    return json({ ok: true });
+  }
+
+  // ---- clear whole chat (SIR-J only) ----
+  if (method === 'POST' && url.pathname === '/api/clear') {
+    const b = await readBody(request);
+    const me = getSession(db, b.token);
+    if (!isOwner(me)) return json({ error: 'Only SIR-J can delete the whole chat.' }, 403);
+    db.messages = [];
+    await save();
+    return json({ ok: true });
+  }
+
+  return json({ error: 'Unknown API route.' }, 404);
+}
