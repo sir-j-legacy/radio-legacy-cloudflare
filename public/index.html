@@ -15,7 +15,7 @@
   }
   a { color: #fff; text-decoration: none; font-weight: bold; }
   button { font-family: inherit; cursor: pointer; background: none; border: none; color: inherit; }
-  :root { --silver: #d6d9de; --red: #ef4444; --green: #22c55e; --blue: #60a5fa; }
+  :root { --silver: #d6d9de; --red: #ff0000; --green: #22c55e; --blue: #60a5fa; }
 
   .wrap { width: 100%; max-width: 640px; height: 100%; display: flex; flex-direction: column; padding: 0 12px 8px; }
 
@@ -223,7 +223,7 @@
   'use strict';
   var STREAM = 'https://hello.citrus3.com:8000/stream';
   var PALETTE = [
-    ['#facc15', 'yellow'], ['#fb923c', 'orange'], ['#ef4444', 'red'],
+    ['#facc15', 'yellow'], ['#fb923c', 'orange'],
     ['#f472b6', 'pink'], ['#a78bfa', 'purple'], ['#38bdf8', 'blue'],
     ['#2dd4bf', 'turquoise'], ['#4ade80', 'green'], ['#a3e635', 'lime'],
     ['#b45309', 'brown'],
@@ -381,7 +381,7 @@
     $('kickedView').classList.remove('hidden');
     var p = $('kickedText');
     p.textContent = notice.text;
-    p.style.color = notice.color === 'red' ? '#ef4444' : '#ffffff';
+    p.style.color = notice.color === 'red' ? '#ff0000' : '#ffffff';
     renderTopbar();
   }
 
@@ -454,7 +454,7 @@
   }
 
   var ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>';
-  var ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+  var ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="#ff0000" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
   var ICON_REPLY = '<svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
 
   function renderMessages() {
@@ -522,7 +522,7 @@
   function askDelete(m, wrap) {
     var box = document.createElement('div');
     box.className = 'confirm';
-    box.innerHTML = 'Really delete? <button type="button" class="yes" style="color:#ef4444">Yes</button>' +
+    box.innerHTML = 'Really delete? <button type="button" class="yes" style="color:#ff0000">Yes</button>' +
       '<button type="button" class="no">No</button>';
     wrap.appendChild(box);
     box.querySelector('.no').addEventListener('click', function () { box.remove(); });
