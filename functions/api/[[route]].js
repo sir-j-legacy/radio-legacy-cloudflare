@@ -160,7 +160,7 @@ export async function onRequest(context) {
     } else {
       // Listeners can never pick SIR-J's red (old or new shade).
       color = String(b.color || '#facc15');
-      if (['#ff0000', '#ef4444', '#b45309'].includes(color.toLowerCase())) color = '#facc15';
+      if (['#ff0000', '#ef4444', '#b45309', '#fb923c'].includes(color.toLowerCase())) color = '#facc15';
     }
     const session = { token: crypto.randomUUID(), nick, role, email, color };
     db.sessions.push(session);
