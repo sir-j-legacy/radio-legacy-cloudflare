@@ -145,9 +145,11 @@ export async function onRequest(context) {
     const email = role === 'moderator' ? String(b.email || '').trim() : '';
     let color;
     if (role === 'moderator') {
-      color = nick.toLowerCase() === OWNER_NICK ? '#ef4444' : '#ffffff';
+      color = nick.toLowerCase() === OWNER_NICK ? '#ff0000' : '#ffffff';
     } else {
+      // Listeners can never pick SIR-J's red (old or new shade).
       color = String(b.color || '#facc15');
+      if (color.toLowerCase() === '#ff0000' || color.toLowerCase() === '#ef4444') color = '#facc15';
     }
     const session = { token: crypto.randomUUID(), nick, role, email, color };
     db.sessions.push(session);
