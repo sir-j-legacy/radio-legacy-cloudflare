@@ -17,6 +17,9 @@
 
 const OWNER_NICK = 'sir-j'; // case-insensitive
 const OWNER_EMAIL = 'SIR-J@EMAIL.CZ'; // case-insensitive — only this e-mail can sign in as SIR-J
+const STREAM_URL = 'https://hello.citrus3.com:2020/9012/stream'; // official Radio Legacy stream (from the station's public page)
+const NOWPLAYING_KEY = 'nowplaying';
+const NOWPLAYING_TTL_MS = 20000;
 const BAN_MODERATOR_MS = 24 * 60 * 60 * 1000;
 const BAN_OWNER_MS = 72 * 60 * 60 * 1000;
 const STATE_KEY = 'state';
@@ -94,6 +97,39 @@ function json(obj, status = 200) {
   });
 }
 
+// Read the current song title from the stream's ICY metadata.
+// Returns the StreamTitle string, or null when it cannot be read.
+async function fetchStreamTitle() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(STREAM_URL, { headers: { 'Icy-MetaData': '1' }, signal: ctrl.signal });
+    const metaint = parseInt(res.headers.get('icy-metaint') || '0', 10);
+    if (!res.body || !metaint) return null;
+    const reader = res.body.getReader();
+    let buf = new Uint8Array(0);
+    const need = metaint + 1;
+    while (buf.length < need) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const next = new Uint8Array(buf.length + value.length);
+      next.set(buf);
+      next.set(value, buf.length);
+      buf = next;
+    }
+    await reader.cancel();
+    const len = buf[metaint] * 16;
+    if (!len) return null;
+    const meta = new TextDecoder().decode(buf.subarray(metaint + 1, metaint + 1 + len));
+    const m = meta.match(/StreamTitle='([^']*)'/);
+    return m ? m[1].trim() : null;
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function readBody(request) {
   try {
     return await request.json();
@@ -118,6 +154,21 @@ export async function onRequest(context) {
   const save = async () => { await saveState(env, db); };
   // Persist a purge even if the route below turns out to be unknown.
   if (dirty) await save();
+
+  // ---- now playing (song title from the stream's ICY metadata) ----
+  if (method === 'GET' && url.pathname === '/api/nowplaying') {
+    try {
+      const cached = JSON.parse((await env.CHAT_KV.get(NOWPLAYING_KEY)) || 'null');
+      if (cached && cached.title && Date.now() - cached.at < NOWPLAYING_TTL_MS) {
+        return json({ title: cached.title, cached: true });
+      }
+    } catch (_) { /* fall through and fetch live */ }
+    const title = await fetchStreamTitle();
+    if (title) {
+      try { await env.CHAT_KV.put(NOWPLAYING_KEY, JSON.stringify({ title, at: Date.now() })); } catch (_) { /* cache is best-effort */ }
+    }
+    return json({ title: title || null });
+  }
 
   // ---- state (poll) ----
   if (method === 'GET' && url.pathname === '/api/state') {
