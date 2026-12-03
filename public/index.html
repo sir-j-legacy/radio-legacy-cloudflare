@@ -631,12 +631,10 @@
   var statsEl = $('statsBar');
   function renderStats(s) {
     if (!s) return;
-    var l = s.listeners === 1 ? '1 LISTENER' : s.listeners + ' LISTENERS';
-    var m = s.moderators === 1 ? '1 MODERATOR' : s.moderators + ' MODERATORS';
     var sir = s.ownerOnline
-      ? '<span class="on">SIR-J: ONLINE</span>'
-      : 'SIR-J: OFFLINE';
-    statsEl.innerHTML = l + ' · ' + m + ' · ' + sir + ' · TOTAL VISITORS: ' + (s.totalVisits || 0);
+      ? '<span class="on">SIR-J: IN</span>'
+      : 'SIR-J: OUT';
+    statsEl.innerHTML = sir + ' · MODERATORS: ' + s.moderators + ' · LISTENERS: ' + s.listeners + ' · VISITORS: ' + (s.totalVisits || 0);
   }
   function loadStats() {
     if (document.hidden) return;
