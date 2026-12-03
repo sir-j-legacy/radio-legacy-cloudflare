@@ -51,7 +51,7 @@
   .links button { color: #fff; font-weight: bold; font-size: 15px; letter-spacing: .5px; }
 
   /* ---- top bar (one row: name | [CHAT] | CHANGE LEAVE) ---- */
-  .topbar { flex: none; display: flex; align-items: center; border-top: 1px solid #222; border-bottom: 1px solid #222; background: #0d0d0d; padding: 4px 0; }
+  .topbar { flex: none; display: flex; align-items: center; border-top: 1px solid #222; border-bottom: 1px solid #222; background: #0d0d0d; padding: 10px 0; margin-top: 6px; }
   .topbar .userow {
     flex: 1; display: flex; align-items: center; gap: 8px;
     font-size: 13px; min-height: 20px; min-width: 0;
@@ -106,6 +106,10 @@
     border-radius: 6px; padding: 11px 28px; margin-top: 2px; align-self: center;
   }
   .error { color: var(--red); font-size: 14px; margin-top: 8px; min-height: 18px; }
+
+  /* ---- footer stats (visitors in chat) ---- */
+  .stats { flex: none; text-align: center; font-size: 13px; color: var(--silver); padding: 10px 0 2px; letter-spacing: 0.5px; }
+  .stats .on { color: var(--red); font-weight: bold; }
 
   /* ---- chat ---- */
   .chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -228,6 +232,9 @@
 
   <!-- kicked notice -->
   <div class="kicked hidden" id="kickedView"><p id="kickedText"></p></div>
+
+  <!-- footer: who is in the chat right now -->
+  <div class="stats" id="statsBar"></div>
 </div>
 
 <script>
@@ -600,6 +607,7 @@
         messages = data.messages || [];
         renderMessages();
         renderTopbar();
+        if (data.stats) renderStats(data.stats);
       })
       .catch(function () { /* keep old messages on screen if a refetch fails */ });
   }
@@ -618,6 +626,26 @@
   }
   loadNowPlaying();
   setInterval(loadNowPlaying, 20000);
+
+  // ---- footer stats (listeners / moderators / SIR-J / total visitors) ----
+  var statsEl = $('statsBar');
+  function renderStats(s) {
+    if (!s) return;
+    var l = s.listeners === 1 ? '1 LISTENER' : s.listeners + ' LISTENERS';
+    var m = s.moderators === 1 ? '1 MODERATOR' : s.moderators + ' MODERATORS';
+    var sir = s.ownerOnline
+      ? '<span class="on">SIR-J: ONLINE</span>'
+      : 'SIR-J: OFFLINE';
+    statsEl.innerHTML = l + ' · ' + m + ' · ' + sir + ' · TOTAL VISITORS: ' + (s.totalVisits || 0);
+  }
+  function loadStats() {
+    if (document.hidden) return;
+    fetch('/api/stats').then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.stats) renderStats(d.stats);
+    }).catch(function () { /* keep the old numbers on screen if a refetch fails */ });
+  }
+  loadStats();
+  setInterval(loadStats, 15000);
 
   // ---- boot ----
   if (token) {
