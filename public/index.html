@@ -45,19 +45,20 @@
   .links a:last-child { justify-self: end; }
   .links button { color: #fff; font-weight: bold; font-size: 15px; letter-spacing: .5px; }
 
-  /* ---- top bar ---- */
-  .topbar { flex: none; border-top: 1px solid #222; padding: 4px 0 2px; }
+  /* ---- top bar (one row: name | [CHAT] | CHANGE LEAVE) ---- */
+  .topbar { flex: none; display: flex; align-items: center; border-top: 1px solid #222; border-bottom: 1px solid #222; background: #0d0d0d; padding: 4px 0; }
   .topbar .userow {
-    display: flex; align-items: center; gap: 8px;
-    font-size: 13px; min-height: 20px;
+    flex: 1; display: flex; align-items: center; gap: 8px;
+    font-size: 13px; min-height: 20px; min-width: 0;
   }
   .topbar .userow .spacer { flex: 1; }
   .topbar .username { font-size: 13px; font-weight: bold; }
   .topbar .useremail { font-size: 11px; color: #9aa0a8; }
-  .topbar .userow button { font-weight: bold; font-size: 13px; }
+  .topbar .topactions { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .topbar .topactions button { font-weight: bold; font-size: 13px; }
   .blue { color: var(--blue); }
   .red { color: var(--red); }
-  .chathead { text-align: center; padding: 2px 0 4px; }
+  .chathead { flex: none; text-align: center; padding: 0 10px; }
   .chathead span, .chathead button {
     font-size: 18px; font-weight: bold; letter-spacing: 2px; color: var(--green);
   }
@@ -173,6 +174,7 @@
       <span class="spacer"></span>
     </div>
     <div class="chathead" id="chatHead"></div>
+    <div class="topactions" id="topActions"></div>
   </div>
 
   <!-- login -->
@@ -284,8 +286,10 @@
 
   // ---- top bar ----
   function renderTopbar() {
-    var row = $('userRow'), head = $('chatHead');
+    var row = $('userRow'), head = $('chatHead'), acts = $('topActions');
     head.innerHTML = '';
+    acts.innerHTML = '';
+    $('msgInput').placeholder = me ? me.nick : 'Write a message...';
     if (!me) {
       row.innerHTML = '<span class="spacer"></span>';
       head.innerHTML = '<span>[CHAT]</span>';
@@ -295,10 +299,9 @@
     var nameHtml = '<span class="username" style="color:' + esc(me.color) + '">' + esc(me.nick) + '</span>';
     var emailHtml = me.role === 'moderator' && me.email
       ? '<span class="useremail">' + esc(me.email) + '</span>' : '';
-    var changeLabel = me.role === 'moderator' ? 'CHANGE' : 'CHANGE';
     var cls = isOwner ? 'red' : 'blue';
-    row.innerHTML = nameHtml + emailHtml +
-      '<span class="spacer"></span>' +
+    row.innerHTML = nameHtml + emailHtml;
+    acts.innerHTML =
       '<button type="button" id="changeBtn" class="' + cls + '">CHANGE</button>' +
       '<button type="button" id="leaveBtn" class="' + cls + '">LEAVE</button>';
     $('changeBtn').addEventListener('click', onChange);
