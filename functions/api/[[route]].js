@@ -16,6 +16,7 @@
 // the original, so public/index.html works unchanged.
 
 const OWNER_NICK = 'sir-j'; // case-insensitive
+const OWNER_EMAIL = 'SIR-J@EMAIL.CZ'; // case-insensitive — only this e-mail can sign in as SIR-J
 const BAN_MODERATOR_MS = 24 * 60 * 60 * 1000;
 const BAN_OWNER_MS = 72 * 60 * 60 * 1000;
 const STATE_KEY = 'state';
@@ -143,6 +144,16 @@ export async function onRequest(context) {
       return json({ error: 'banned', notice: kickedNotice(ban.byOwner), until: ban.until }, 403);
     }
     const email = role === 'moderator' ? String(b.email || '').trim() : '';
+    // SIR-J's name is locked to his own e-mail: nobody can sign in as SIR-J
+    // with a different e-mail, and nobody can take his name as a listener.
+    if (nick.toLowerCase() === OWNER_NICK) {
+      if (role === 'moderator' && email.toLowerCase() !== OWNER_EMAIL.toLowerCase()) {
+        return json({ error: 'Wrong e-mail for SIR-J.' }, 403);
+      }
+      if (role === 'listener') {
+        return json({ error: 'This name is reserved.' }, 403);
+      }
+    }
     let color;
     if (role === 'moderator') {
       color = nick.toLowerCase() === OWNER_NICK ? '#ff0000' : '#ffffff';
@@ -171,10 +182,18 @@ export async function onRequest(context) {
     const me = getSession(db, b.token);
     if (!me) return json({ error: 'Not signed in.' }, 401);
     if (me.role === 'moderator') {
-      me.email = String(b.email || '').trim();
+      const newEmail = String(b.email || '').trim();
+      // SIR-J cannot change his e-mail away from his own.
+      if (me.nick.toLowerCase() === OWNER_NICK && newEmail.toLowerCase() !== OWNER_EMAIL.toLowerCase()) {
+        return json({ error: 'Wrong e-mail for SIR-J.' }, 403);
+      }
+      me.email = newEmail;
     } else {
       const newNick = String(b.nick || '').trim();
       if (!newNick) return json({ error: 'Name is required.' }, 400);
+      if (newNick.toLowerCase() === OWNER_NICK) {
+        return json({ error: 'This name is reserved.' }, 403);
+      }
       const ban = findBan(db, newNick);
       if (ban) return json({ error: 'banned', notice: kickedNotice(ban.byOwner), until: ban.until }, 403);
       const oldNick = me.nick;
