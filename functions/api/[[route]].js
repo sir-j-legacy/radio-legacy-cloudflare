@@ -23,9 +23,29 @@ const NOWPLAYING_TTL_MS = 20000;
 const BAN_MODERATOR_MS = 24 * 60 * 60 * 1000;
 const BAN_OWNER_MS = 72 * 60 * 60 * 1000;
 const STATE_KEY = 'state';
+const ONLINE_WINDOW_MS = 10 * 60 * 1000; // a session counts as online if seen in the last 10 minutes
+const HEARTBEAT_MS = 5 * 60 * 1000; // a poll updates lastSeen at most once per 5 minutes (saves KV writes)
+const SESSION_PRUNE_MS = 60 * 60 * 1000; // the daily purge drops sessions unseen for over an hour
+
+// Live visitor counts for the footer: listeners and moderators online
+// right now, whether SIR-J is in the chat, and how many visits the chat
+// has had in total since the counter started.
+function computeStats(db) {
+  const now = Date.now();
+  let listeners = 0, moderators = 0, ownerOnline = false;
+  for (const s of db.sessions || []) {
+    if (!s.lastSeen || now - s.lastSeen > ONLINE_WINDOW_MS) continue;
+    if (s.role === 'listener') listeners++;
+    else if (s.role === 'moderator') {
+      moderators++;
+      if (s.nick.toLowerCase() === OWNER_NICK) ownerOnline = true;
+    }
+  }
+  return { listeners, moderators, ownerOnline, totalVisits: db.totalVisits || 0 };
+}
 
 function emptyDb() {
-  return { messages: [], bans: [], sessions: [], kicked: {}, lastPurgeDay: null };
+  return { messages: [], bans: [], sessions: [], kicked: {}, lastPurgeDay: null, totalVisits: 0 };
 }
 
 async function loadState(env) {
@@ -55,6 +75,9 @@ function midnightPurgeIfNeeded(db) {
     if (db.lastPurgeDay !== null && db.messages.length > 0) {
       db.messages = [];
     }
+    // Drop sessions unseen for over an hour (their users are long gone).
+    const now = Date.now();
+    db.sessions = (db.sessions || []).filter((s) => s.lastSeen && now - s.lastSeen <= SESSION_PRUNE_MS);
     db.lastPurgeDay = today;
     return true; // caller must save
   }
@@ -174,13 +197,26 @@ export async function onRequest(context) {
   if (method === 'GET' && url.pathname === '/api/state') {
     const token = url.searchParams.get('token');
     const me = getSession(db, token);
+    // Heartbeat: a poll refreshes the session's lastSeen, at most once
+    // per 5 minutes, so the visitor count stays live without a KV write
+    // on every poll.
+    if (me && (!me.lastSeen || Date.now() - me.lastSeen > HEARTBEAT_MS)) {
+      me.lastSeen = Date.now();
+      await save();
+    }
+    const stats = computeStats(db);
     if (token && !me) {
       // Session gone: logged out, or just kicked/banned live.
       const notice = (db.kicked && db.kicked[token]) || null;
       if (notice) { delete db.kicked[token]; await save(); }
-      return json({ me: null, messages: publicMessages(db), kicked: notice });
+      return json({ me: null, messages: publicMessages(db), kicked: notice, stats });
     }
-    return json({ me: publicSession(me), messages: publicMessages(db) });
+    return json({ me: publicSession(me), messages: publicMessages(db), stats });
+  }
+
+  // ---- stats (visitor counts only, no messages) ----
+  if (method === 'GET' && url.pathname === '/api/stats') {
+    return json({ stats: computeStats(db) });
   }
 
   // ---- login ----
@@ -213,8 +249,9 @@ export async function onRequest(context) {
       color = String(b.color || '#ffff00');
       if (['#ff0000', '#ef4444', '#b45309', '#fb923c'].includes(color.toLowerCase())) color = '#ffff00';
     }
-    const session = { token: crypto.randomUUID(), nick, role, email, color };
+    const session = { token: crypto.randomUUID(), nick, role, email, color, lastSeen: Date.now() };
     db.sessions.push(session);
+    db.totalVisits = (db.totalVisits || 0) + 1; // one visit per sign-in
     await save();
     return json({ session: Object.assign({ token: session.token }, publicSession(session)) });
   }
