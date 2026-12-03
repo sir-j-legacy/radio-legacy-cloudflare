@@ -25,16 +25,19 @@
 
   /* ---- play button ---- */
   .player { display: flex; justify-content: center; flex: none; padding: 2px 0 6px; }
-  .nowplaying { font-size: 13px; color: var(--silver); max-width: 100%; padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nowplaying { font-size: 14px; color: var(--silver); max-width: 100%; padding: 0 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
   #playBtn {
-    width: 100%; max-width: 420px; height: 96px;
+    width: 100%; max-width: 420px; height: 64px;
     border: 2px solid #fff; border-radius: 6px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
     background: transparent;
   }
   #playBtn.playing { border-color: var(--red); }
   #playBtn.playing .nowplaying { color: var(--red); }
-  #playBtn svg { width: 30px; height: 30px; fill: #fff; }
+  #playBtn svg { position: absolute; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; fill: #fff; }
+  #playBtn svg.playIconLeft { left: 16px; }
+  #playBtn svg.playIconRight { right: 16px; }
   #playBtn.playing svg { fill: var(--red); }
 
   /* ---- links row ---- */
@@ -159,8 +162,9 @@
   <!-- player -->
   <div class="player">
     <button id="playBtn" title="Play / Pause" aria-label="Play or pause the radio">
-      <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      <svg class="playIconLeft" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
       <span class="nowplaying" id="nowPlaying"></span>
+      <svg class="playIconRight" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
     </button>
     <audio id="audio" preload="none" src="https://hello.citrus3.com:2020/9012/stream"></audio>
   </div>
@@ -272,9 +276,11 @@
   }
 
   // ---- player (manual only, no autoplay) ----
-  var audio = $('audio'), playBtn = $('playBtn'), playIcon = $('playIcon');
+  var audio = $('audio'), playBtn = $('playBtn');
+  var playIcons = [document.querySelector('.playIconLeft'), document.querySelector('.playIconRight')];
+  function setPlayIcon(svg) { playIcons.forEach(function (el) { if (el) el.innerHTML = svg; }); }
   var PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
-  var PAUSE_SVG = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+  var STOP_SVG = '<rect x="6" y="6" width="12" height="12"/>';
   playBtn.addEventListener('click', function () {
     if (audio.paused) {
       if (audio.error) { audio.load(); }
@@ -283,8 +289,8 @@
     else { audio.pause(); }
   });
   audio.addEventListener('error', function () { playBtn.classList.remove('playing'); });
-  audio.addEventListener('play', function () { playBtn.classList.add('playing'); playIcon.innerHTML = PAUSE_SVG; });
-  audio.addEventListener('pause', function () { playBtn.classList.remove('playing'); playIcon.innerHTML = PLAY_SVG; });
+  audio.addEventListener('play', function () { playBtn.classList.add('playing'); setPlayIcon(STOP_SVG); });
+  audio.addEventListener('pause', function () { playBtn.classList.remove('playing'); setPlayIcon(PLAY_SVG); });
   $('refreshBtn').addEventListener('click', function () { location.reload(); });
 
   // ---- API ----
