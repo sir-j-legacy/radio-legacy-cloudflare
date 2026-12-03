@@ -7,8 +7,8 @@ compatibility_date = "2026-12-03"
 # with the real ones from the Cloudflare dashboard / wrangler output.
 [[kv_namespaces]]
 binding = "CHAT_KV"
-id = "REPLACE_WITH_YOUR_KV_ID"
-preview_id = "REPLACE_WITH_YOUR_KV_PREVIEW_ID"
+id = "25ce7b7839eb42529becf519f6911b09"
+preview_id = "25ce7b7839eb42529becf519f6911b09"
 
 # Custom domain radiochat.sir-j.shop is NOT set here.
 # Pages custom domains are added in the dashboard:
