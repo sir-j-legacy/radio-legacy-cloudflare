@@ -81,12 +81,13 @@
   .modpanel p { font-size: 15px; line-height: 1.5; color: var(--silver); }
   .fieldlabel { font-size: 14px; color: var(--silver); margin-bottom: -4px; }
   .emptynote { font-size: 15px; color: #9aa0a8; text-align: center; padding: 18px 10px; line-height: 1.5; }
-  .palette { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  .palette { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 8px; }
   .palette button {
     width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent;
   }
   .palette button.active { border-color: #fff; transform: scale(1.15); }
   .palette-label { font-size: 13px; color: #9aa0a8; margin-bottom: 6px; }
+  .palette-picked { font-size: 14px; font-weight: bold; min-height: 19px; margin-bottom: 14px; }
   .login form { display: flex; flex-direction: column; gap: 10px; max-width: 340px; margin: 0 auto; }
   .login input {
     background: #111; border: 1px solid #444; border-radius: 6px; color: var(--silver);
@@ -192,6 +193,7 @@
       <div id="paletteWrap" class="hidden">
         <div class="palette-label">Choose a colour for your name and text</div>
         <div class="palette" id="palette"></div>
+        <div class="palette-picked" id="palettePicked"></div>
       </div>
       <form id="loginForm">
         <div id="emailField" class="hidden"><div class="fieldlabel">Your e-mail</div><input id="emailInput" type="email" autocomplete="email"></div>
@@ -401,6 +403,11 @@
   $('roleLis').addEventListener('click', function () { selectRole('listener'); });
 
   var paletteEl = $('palette');
+  function showPicked(name, color) {
+    var el = $('palettePicked');
+    el.textContent = name.charAt(0).toUpperCase() + name.slice(1);
+    el.style.color = color;
+  }
   PALETTE.forEach(function (c) {
     var b = document.createElement('button');
     b.type = 'button';
@@ -410,10 +417,12 @@
       pickedColor = c[0];
       Array.prototype.forEach.call(paletteEl.children, function (x) { x.classList.remove('active'); });
       b.classList.add('active');
+      showPicked(c[1], c[0]);
     });
     paletteEl.appendChild(b);
   });
   paletteEl.children[0].classList.add('active');
+  showPicked(PALETTE[0][1], PALETTE[0][0]);
 
   $('emailInput').addEventListener('input', function () {
     var v = $('emailInput').value;
