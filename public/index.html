@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>RADIO LEGACY</title>
+<link rel="icon" href="logo-square.jpg">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; }
@@ -18,10 +19,9 @@
 
   .wrap { width: 100%; max-width: 640px; height: 100%; display: flex; flex-direction: column; padding: 0 12px 8px; }
 
-  /* ---- logo (placeholder shield, text-free) ---- */
+  /* ---- logo ---- */
   .logo { display: flex; justify-content: center; padding: 2px 0 4px; flex: none; }
-  .shield { width: 92px; height: 92px; }
-  .shield svg { width: 100%; height: 100%; display: block; }
+  .logo img { width: 100%; max-width: 640px; height: auto; display: block; }
 
   /* ---- play button ---- */
   .player { display: flex; justify-content: center; flex: none; padding: 2px 0 6px; }
@@ -65,13 +65,21 @@
 
   /* ---- login ---- */
   .login { flex: 1; overflow-y: auto; text-align: center; padding-top: 10px; }
-  .login h2 { font-size: 17px; font-weight: 600; margin-bottom: 14px; color: var(--silver); }
+  .login h2 { font-size: 18px; font-weight: 600; margin-bottom: 14px; color: var(--silver); font-family: Georgia, 'Times New Roman', serif; letter-spacing: 1px; }
   .roles { display: flex; gap: 10px; justify-content: center; margin-bottom: 14px; }
   .roles button {
     border: 1px solid #555; border-radius: 6px; padding: 10px 18px;
     font-size: 16px; font-weight: bold; color: var(--silver); background: #111;
   }
-  .roles button.active { border-color: #fff; color: #fff; }
+  .roles button.active { border-color: #fff; background: #fff; color: #000; }
+  .modpanel {
+    border: 1px solid #333; border-radius: 10px; background: #0d0d0d;
+    padding: 16px 14px; max-width: 480px; margin: 0 auto 14px;
+  }
+  .modpanel h3 { font-family: Georgia, 'Times New Roman', serif; font-size: 18px; letter-spacing: 1px; margin-bottom: 10px; color: var(--silver); }
+  .modpanel p { font-size: 15px; line-height: 1.5; color: var(--silver); }
+  .fieldlabel { font-size: 14px; color: var(--silver); margin-bottom: -4px; }
+  .emptynote { font-size: 15px; color: #9aa0a8; text-align: center; padding: 18px 10px; line-height: 1.5; }
   .palette { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
   .palette button {
     width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent;
@@ -140,19 +148,8 @@
 <div class="wrap">
 
   <!-- logo -->
-  <div class="logo" aria-hidden="true">
-    <div class="shield">
-      <svg viewBox="0 0 100 100">
-        <path d="M50 3 L92 14 V52 C92 76 74 92 50 98 C26 92 8 76 8 52 V14 Z" fill="#111" stroke="#d6d9de" stroke-width="3"/>
-        <g fill="#d6d9de">
-          <rect x="28" y="44" width="5" height="16" rx="2"/>
-          <rect x="38" y="36" width="5" height="32" rx="2"/>
-          <rect x="48" y="28" width="5" height="48" rx="2"/>
-          <rect x="58" y="36" width="5" height="32" rx="2"/>
-          <rect x="68" y="44" width="5" height="16" rx="2"/>
-        </g>
-      </svg>
-    </div>
+  <div class="logo">
+    <img src="logo-wide.jpg" alt="RADIO LEGACY">
   </div>
 
   <!-- player -->
@@ -173,7 +170,6 @@
   <!-- top bar -->
   <div class="topbar" id="topbar">
     <div class="userow" id="userRow">
-      <span id="loadingLabel">Loading</span>
       <span class="spacer"></span>
     </div>
     <div class="chathead" id="chatHead"></div>
@@ -181,22 +177,28 @@
 
   <!-- login -->
   <div class="login hidden" id="loginView">
-    <h2>How do you want to sign in to chat?</h2>
+    <h2>HOW DO YOU WANT TO JOIN THE CHAT?</h2>
     <div class="roles">
       <button type="button" id="roleMod">Moderator</button>
       <button type="button" id="roleLis">Listener</button>
+    </div>
+    <div id="modPanel" class="modpanel">
+      <h3>SIGN IN AS MODERATOR</h3>
+      <p>Enter your e-mail and name — no password. Your name will appear in the chat in white, exactly as you type it, and your messages will be white too.</p>
     </div>
     <div id="paletteWrap" class="hidden">
       <div class="palette-label">Choose a colour for your name and text</div>
       <div class="palette" id="palette"></div>
     </div>
     <form id="loginForm">
-      <div id="emailField" class="hidden"><input id="emailInput" type="email" placeholder="E-mail" autocomplete="email"></div>
+      <div id="emailField" class="hidden"><div class="fieldlabel">Your e-mail</div><input id="emailInput" type="email" placeholder="E-mail" autocomplete="email"></div>
+      <div class="fieldlabel">Your name in the chat</div>
       <input id="nameInput" type="text" placeholder="Chat name" autocomplete="off" maxlength="30">
       <div class="hint" id="nameHint"></div>
       <button class="submit" type="submit" id="loginSubmit">Confirm and sign in</button>
     </form>
     <div class="error" id="loginError"></div>
+    <div class="emptynote">No one has written anything here yet. Be the first to say hello — all visitors see the messages at once.</div>
   </div>
 
   <!-- chat -->
@@ -285,8 +287,8 @@
     var row = $('userRow'), head = $('chatHead');
     head.innerHTML = '';
     if (!me) {
-      row.innerHTML = '<span>Loading</span><span class="spacer"></span>';
-      head.innerHTML = '<span>&lt;CHAT&gt;</span>';
+      row.innerHTML = '<span class="spacer"></span>';
+      head.innerHTML = '<span>[CHAT]</span>';
       return;
     }
     var isOwner = me.role === 'moderator' && me.nick.toLowerCase() === 'sir-j';
@@ -303,11 +305,11 @@
     $('leaveBtn').addEventListener('click', onLeave);
     if (isOwner) {
       var b = document.createElement('button');
-      b.className = 'owner'; b.type = 'button'; b.textContent = '<CHAT>';
+      b.className = 'owner'; b.type = 'button'; b.textContent = '[CHAT]';
       b.addEventListener('click', onOwnerClear);
       head.appendChild(b);
     } else {
-      head.innerHTML = '<span>&lt;CHAT&gt;</span>';
+      head.innerHTML = '<span>[CHAT]</span>';
     }
   }
 
@@ -317,11 +319,11 @@
     if (!clearArmed) {
       clearArmed = true;
       btn.textContent = 'DELETE ALL?';
-      setTimeout(function () { clearArmed = false; btn.textContent = '<CHAT>'; }, 4000);
+      setTimeout(function () { clearArmed = false; btn.textContent = '[CHAT]'; }, 4000);
       return;
     }
     clearArmed = false;
-    btn.textContent = '<CHAT>';
+    btn.textContent = '[CHAT]';
     apiPost('/api/clear', { token: token }).then(function () { poll(); });
   }
 
@@ -382,6 +384,7 @@
     $('roleMod').classList.toggle('active', r === 'moderator');
     $('roleLis').classList.toggle('active', r === 'listener');
     $('emailField').classList.toggle('hidden', r !== 'moderator');
+    $('modPanel').classList.toggle('hidden', r !== 'moderator');
     $('paletteWrap').classList.toggle('hidden', r !== 'listener');
     $('loginSubmit').textContent = r === 'moderator' ? 'Confirm and sign in' : 'Confirm and start chat';
   }
@@ -451,6 +454,10 @@
     var box = $('messages');
     var scrollTop = box.scrollTop;
     box.innerHTML = '';
+    if (!messages.length) {
+      box.innerHTML = '<div class="emptynote">No one has written anything here yet. Be the first to say hello — all visitors see the messages at once.</div>';
+      return;
+    }
     messages.forEach(function (m) {
       var wrap = document.createElement('div');
       wrap.className = 'msg';
