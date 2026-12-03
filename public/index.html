@@ -74,7 +74,7 @@
   }
   .roles button.active { border-color: #fff; background: #fff; color: #000; }
   .modpanel {
-    border: 1px solid #333; border-radius: 10px; background: #0d0d0d;
+    border: 1px solid #333; border-radius: 10px; background: #1a1a1a;
     padding: 16px 14px; max-width: 480px; margin: 0 auto 14px;
   }
   .modpanel h3 { font-family: Georgia, 'Times New Roman', serif; font-size: 18px; letter-spacing: 1px; margin-bottom: 10px; color: var(--silver); }
@@ -96,7 +96,7 @@
   .login .hint { font-size: 12px; color: #9aa0a8; min-height: 15px; }
   .login .submit {
     background: #fff; color: #000; font-weight: bold; font-size: 16px;
-    border-radius: 6px; padding: 11px; margin-top: 2px;
+    border-radius: 6px; padding: 11px 28px; margin-top: 2px; align-self: center;
   }
   .error { color: var(--red); font-size: 14px; margin-top: 8px; min-height: 18px; }
 
@@ -184,21 +184,23 @@
       <button type="button" id="roleMod">Moderator</button>
       <button type="button" id="roleLis">Listener</button>
     </div>
-    <div id="modPanel" class="modpanel">
-      <h3>SIGN IN AS MODERATOR</h3>
-      <p>Enter your e-mail and name — no password. Your name will appear in the chat in white, exactly as you type it, and your messages will be white too.</p>
+    <div class="modpanel" id="loginPanel">
+      <div id="modPanel">
+        <h3>SIGN IN AS MODERATOR</h3>
+        <p>Enter your e-mail and name — no password. Your name will appear in the chat in white, exactly as you type it, and your messages will be white too.</p>
+      </div>
+      <div id="paletteWrap" class="hidden">
+        <div class="palette-label">Choose a colour for your name and text</div>
+        <div class="palette" id="palette"></div>
+      </div>
+      <form id="loginForm">
+        <div id="emailField" class="hidden"><div class="fieldlabel">Your e-mail</div><input id="emailInput" type="email" autocomplete="email"></div>
+        <div class="fieldlabel">Your name in the chat</div>
+        <input id="nameInput" type="text" autocomplete="off" maxlength="30">
+        <div class="hint" id="nameHint"></div>
+        <button class="submit" type="submit" id="loginSubmit">Confirm and sign in</button>
+      </form>
     </div>
-    <div id="paletteWrap" class="hidden">
-      <div class="palette-label">Choose a colour for your name and text</div>
-      <div class="palette" id="palette"></div>
-    </div>
-    <form id="loginForm">
-      <div id="emailField" class="hidden"><div class="fieldlabel">Your e-mail</div><input id="emailInput" type="email" placeholder="E-mail" autocomplete="email"></div>
-      <div class="fieldlabel">Your name in the chat</div>
-      <input id="nameInput" type="text" placeholder="Chat name" autocomplete="off" maxlength="30">
-      <div class="hint" id="nameHint"></div>
-      <button class="submit" type="submit" id="loginSubmit">Confirm and sign in</button>
-    </form>
     <div class="error" id="loginError"></div>
     <div class="emptynote">No one has written anything here yet. Be the first to say hello — all visitors see the messages at once.</div>
   </div>
@@ -223,7 +225,7 @@
   'use strict';
   var STREAM = 'https://hello.citrus3.com:8000/stream';
   var PALETTE = [
-    ['#facc15', 'yellow'], ['#fb923c', 'orange'],
+    ['#facc15', 'yellow'],
     ['#f472b6', 'pink'], ['#a78bfa', 'purple'], ['#38bdf8', 'blue'],
     ['#2dd4bf', 'turquoise'], ['#4ade80', 'green'], ['#a3e635', 'lime'],
     ['#9ca3af', 'grey'],
