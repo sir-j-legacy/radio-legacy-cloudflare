@@ -25,11 +25,11 @@
 
   /* ---- play button ---- */
   .player { display: flex; justify-content: center; flex: none; padding: 2px 0 6px; }
-  .nowplaying { flex: none; font-size: 14px; color: var(--silver); text-align: center; min-height: 18px; margin: 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nowplaying { font-size: 13px; color: var(--silver); max-width: 100%; padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #playBtn {
-    width: 100%; max-width: 420px; height: 64px;
+    width: 100%; max-width: 420px; height: 96px;
     border: 2px solid #fff; border-radius: 6px;
-    display: flex; align-items: center; justify-content: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
     background: transparent;
   }
   #playBtn.playing { border-color: var(--red); }
@@ -159,11 +159,10 @@
   <div class="player">
     <button id="playBtn" title="Play / Pause" aria-label="Play or pause the radio">
       <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      <span class="nowplaying" id="nowPlaying"></span>
     </button>
     <audio id="audio" preload="none" src="https://hello.citrus3.com:2020/9012/stream"></audio>
   </div>
-
-  <div class="nowplaying" id="nowPlaying"></div>
 
   <!-- links -->
   <div class="links">
