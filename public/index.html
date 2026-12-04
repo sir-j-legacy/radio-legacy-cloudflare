@@ -597,7 +597,7 @@
   var pollTimer = null;
   function poll() {
     if (!token || !me) return;
-    fetch('/api/state?token=' + encodeURIComponent(token))
+    fetch('/api/state?token=' + encodeURIComponent(token) + '&_=' + Date.now())
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (!data.me) {
@@ -614,13 +614,18 @@
         messages = data.messages || [];
         renderMessages();
         renderTopbar();
-        if (data.stats) renderStats(data.stats);
       })
       .catch(function () { /* keep old messages on screen if a refetch fails */ });
   }
   setInterval(function () {
     if (token && me && !document.hidden) poll();
   }, 5000);
+  // When the tab comes back (e.g. the phone was locked), fetch right away
+  // instead of waiting up to 5 s — otherwise a chat cleared on another
+  // device still shows old messages.
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && token && me) poll();
+  });
 
   // ---- now playing ----
   var nowPlayingEl = $('nowPlaying');
@@ -645,7 +650,7 @@
   }
   function loadStats() {
     if (document.hidden) return;
-    fetch('/api/stats').then(function (r) { return r.json(); }).then(function (d) {
+    fetch('/api/stats?_=' + Date.now()).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.stats) renderStats(d.stats);
     }).catch(function () { /* keep the old numbers on screen if a refetch fails */ });
   }
@@ -654,7 +659,7 @@
 
   // ---- boot ----
   if (token) {
-    fetch('/api/state?token=' + encodeURIComponent(token))
+    fetch('/api/state?token=' + encodeURIComponent(token) + '&_=' + Date.now())
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (data.me) { me = data.me; messages = data.messages || []; showChat(); renderMessages(); }
