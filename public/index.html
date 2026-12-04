@@ -161,9 +161,49 @@
     /* Logo stays a reasonable height so the chat keeps room on screen. */
     .logo img { width: auto; max-width: 100%; max-height: 300px; }
   }
+  /* ---- side panels: visuals linking to SIR-J on other platforms ----
+     Only on very wide screens, where the empty space at the sides is
+     big enough. The panel width follows the side space, so it never
+     overlaps the centre column. Hidden on phones and smaller PCs. */
+  .sidepanel { display: none; }
+  @media (min-width: 1700px) {
+    .sidepanel {
+      display: block; position: fixed; top: 50%; transform: translateY(-50%);
+      width: calc((100vw - 1200px) / 2 - 40px); max-width: 320px; min-width: 190px;
+      border: 1px solid #333; border-radius: 10px; background: #1a1a1a;
+      padding: 16px 14px; z-index: 5;
+    }
+    .sidepanel.left { left: 20px; }
+    .sidepanel.right { right: 20px; }
+    .sidepanel h3 { font-family: Georgia, 'Times New Roman', serif; font-size: 15px; letter-spacing: 2px; margin: 0 0 12px; color: var(--silver); text-align: center; }
+    .sidepanel a.tile {
+      display: flex; align-items: center; gap: 10px; text-decoration: none;
+      color: var(--silver); background: #111; border: 1px solid #262626;
+      border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;
+      font-size: 15px; font-weight: 600;
+    }
+    .sidepanel a.tile:last-child { margin-bottom: 0; }
+    .sidepanel a.tile:hover { background: #262626; color: #fff; }
+    .sidepanel a.tile img { width: 26px; height: 26px; flex: none; }
+    .sidepanel a.tile .shopmark { width: 26px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; color: #fff; border: 1px solid #555; border-radius: 6px; }
+  }
 </style>
 </head>
 <body>
+<!-- side panels (wide screens only): SIR-J on other platforms -->
+<aside class="sidepanel left" aria-label="Listen">
+  <h3>LISTEN</h3>
+  <a class="tile" href="https://open.spotify.com/artist/3J1cUyl1RIsHp4eLQ8Nmq6" target="_blank" rel="noopener"><img src="spotify.svg" alt="">Spotify</a>
+  <a class="tile" href="https://music.apple.com/us/artist/sir-j/1655345932" target="_blank" rel="noopener"><img src="applemusic.svg" alt="">Apple Music</a>
+  <a class="tile" href="https://www.youtube.com/@SIR-JOFFICIAL" target="_blank" rel="noopener"><img src="youtube.svg" alt="">YouTube</a>
+  <a class="tile" href="https://play.anghami.com/artist/221592" target="_blank" rel="noopener"><img src="anghami.svg" alt="">Anghami</a>
+</aside>
+<aside class="sidepanel right" aria-label="Follow and shop">
+  <h3>FOLLOW &amp; SHOP</h3>
+  <a class="tile" href="https://www.instagram.com/alordofrap" target="_blank" rel="noopener"><img src="instagram.svg" alt="">Instagram</a>
+  <a class="tile" href="https://www.facebook.com/ALORDOFRAP" target="_blank" rel="noopener"><img src="facebook.svg" alt="">Facebook</a>
+  <a class="tile" href="https://sir-j.shop" target="_blank" rel="noopener"><span class="shopmark">S-J</span>SIR-J.SHOP</a>
+</aside>
 <div class="wrap">
 
   <!-- logo -->
