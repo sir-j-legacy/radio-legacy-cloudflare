@@ -23,18 +23,43 @@ const NOWPLAYING_TTL_MS = 20000;
 const BAN_MODERATOR_MS = 24 * 60 * 60 * 1000;
 const BAN_OWNER_MS = 72 * 60 * 60 * 1000;
 const STATE_KEY = 'state';
+const PRESENCE_KEY = 'presence'; // separate KV key: token -> lastSeen ms
 const ONLINE_WINDOW_MS = 10 * 60 * 1000; // a session counts as online if seen in the last 10 minutes
 const HEARTBEAT_MS = 5 * 60 * 1000; // a poll updates lastSeen at most once per 5 minutes (saves KV writes)
 const SESSION_PRUNE_MS = 60 * 60 * 1000; // the daily purge drops sessions unseen for over an hour
 
+// Presence lives in its own KV key on purpose: the heartbeat (a poll)
+// must never rewrite the chat state. Before this, the heartbeat saved
+// the whole state it had loaded — if that read was stale (KV propagates
+// a clear with a delay), the save wrote the deleted messages back and
+// the clear was undone on every device. Now a poll only ever writes
+// the presence key, so a delete can never come back.
+async function loadPresence(env) {
+  try {
+    const raw = await env.CHAT_KV.get(PRESENCE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+async function savePresence(env, presence) {
+  const now = Date.now();
+  for (const t of Object.keys(presence)) {
+    if (!presence[t] || now - presence[t] > SESSION_PRUNE_MS) delete presence[t];
+  }
+  await env.CHAT_KV.put(PRESENCE_KEY, JSON.stringify(presence));
+}
+
 // Live visitor counts for the footer: listeners and moderators online
 // right now, whether SIR-J is in the chat, and how many visits the chat
 // has had in total since the counter started.
-function computeStats(db) {
+function computeStats(db, presence) {
   const now = Date.now();
   let listeners = 0, moderators = 0, ownerOnline = false;
   for (const s of db.sessions || []) {
-    if (!s.lastSeen || now - s.lastSeen > ONLINE_WINDOW_MS) continue;
+    const last = presence ? presence[s.token] : 0;
+    if (!last || now - last > ONLINE_WINDOW_MS) continue;
     if (s.role === 'listener') listeners++;
     else if (s.role === 'moderator') {
       moderators++;
@@ -69,15 +94,22 @@ function pragueDateString(d = new Date()) {
   }).format(d); // YYYY-MM-DD
 }
 
-function midnightPurgeIfNeeded(db) {
-  const today = pragueDateString();
+function midnightPurgeIfNeeded(db, presence, today) {
   if (db.lastPurgeDay !== today) {
     if (db.lastPurgeDay !== null && db.messages.length > 0) {
       db.messages = [];
     }
     // Drop sessions unseen for over an hour (their users are long gone).
+    // Presence is the source of truth for "seen"; a session without a
+    // fresh presence entry is dead.
     const now = Date.now();
-    db.sessions = (db.sessions || []).filter((s) => s.lastSeen && now - s.lastSeen <= SESSION_PRUNE_MS);
+    db.sessions = (db.sessions || []).filter((s) => {
+      const last = presence ? presence[s.token] : 0;
+      return last && now - last <= SESSION_PRUNE_MS;
+    });
+    for (const t of Object.keys(presence || {})) {
+      if (!presence[t] || now - presence[t] > SESSION_PRUNE_MS) delete presence[t];
+    }
     db.lastPurgeDay = today;
     return true; // caller must save
   }
@@ -116,7 +148,9 @@ function publicMessages(db) {
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    // Never cache API responses: a cached /api/state would show deleted
+    // messages long after the chat was cleared on another device.
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
   });
 }
 
@@ -172,11 +206,25 @@ export async function onRequest(context) {
   const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
 
   const db = await loadState(env);
-  let dirty = midnightPurgeIfNeeded(db);
+  // Presence is loaded lazily, only by routes that need it (heartbeat,
+  // stats, login/logout) and by the daily purge — so an ordinary poll
+  // costs no extra KV read.
+  let presence = null;
+  const getPresence = async () => {
+    if (!presence) presence = await loadPresence(env);
+    return presence;
+  };
+
+  const today = pragueDateString();
+  let dirty = false;
+  if (db.lastPurgeDay !== today) {
+    presence = await loadPresence(env);
+    dirty = midnightPurgeIfNeeded(db, presence, today);
+  }
 
   const save = async () => { await saveState(env, db); };
   // Persist a purge even if the route below turns out to be unknown.
-  if (dirty) await save();
+  if (dirty) { await save(); await savePresence(env, presence); }
 
   // ---- now playing (song title from the stream's ICY metadata) ----
   if (method === 'GET' && url.pathname === '/api/nowplaying') {
@@ -194,29 +242,36 @@ export async function onRequest(context) {
   }
 
   // ---- state (poll) ----
+  // Note: this route never writes the chat state. The heartbeat below
+  // writes only the presence key, so a poll can never bring back
+  // messages deleted on another device.
   if (method === 'GET' && url.pathname === '/api/state') {
     const token = url.searchParams.get('token');
     const me = getSession(db, token);
-    // Heartbeat: a poll refreshes the session's lastSeen, at most once
+    // Heartbeat: a poll refreshes the session's presence, at most once
     // per 5 minutes, so the visitor count stays live without a KV write
     // on every poll.
-    if (me && (!me.lastSeen || Date.now() - me.lastSeen > HEARTBEAT_MS)) {
-      me.lastSeen = Date.now();
-      await save();
+    if (me) {
+      const p = await getPresence();
+      const last = p[me.token] || 0;
+      if (!last || Date.now() - last > HEARTBEAT_MS) {
+        p[me.token] = Date.now();
+        await savePresence(env, p);
+      }
     }
-    const stats = computeStats(db);
     if (token && !me) {
       // Session gone: logged out, or just kicked/banned live.
       const notice = (db.kicked && db.kicked[token]) || null;
       if (notice) { delete db.kicked[token]; await save(); }
-      return json({ me: null, messages: publicMessages(db), kicked: notice, stats });
+      return json({ me: null, messages: publicMessages(db), kicked: notice });
     }
-    return json({ me: publicSession(me), messages: publicMessages(db), stats });
+    return json({ me: publicSession(me), messages: publicMessages(db) });
   }
 
   // ---- stats (visitor counts only, no messages) ----
   if (method === 'GET' && url.pathname === '/api/stats') {
-    return json({ stats: computeStats(db) });
+    const p = await getPresence();
+    return json({ stats: computeStats(db, p) });
   }
 
   // ---- login ----
@@ -249,9 +304,12 @@ export async function onRequest(context) {
       color = String(b.color || '#ffff00');
       if (['#ff0000', '#ef4444', '#b45309', '#fb923c'].includes(color.toLowerCase())) color = '#ffff00';
     }
-    const session = { token: crypto.randomUUID(), nick, role, email, color, lastSeen: Date.now() };
+    const session = { token: crypto.randomUUID(), nick, role, email, color };
     db.sessions.push(session);
     db.totalVisits = (db.totalVisits || 0) + 1; // one visit per sign-in
+    const p = await getPresence();
+    p[session.token] = Date.now();
+    await savePresence(env, p);
     await save();
     return json({ session: Object.assign({ token: session.token }, publicSession(session)) });
   }
@@ -260,6 +318,9 @@ export async function onRequest(context) {
   if (method === 'POST' && url.pathname === '/api/logout') {
     const b = await readBody(request);
     db.sessions = db.sessions.filter((s) => s.token !== b.token);
+    const p = await getPresence();
+    delete p[b.token];
+    await savePresence(env, p);
     await save();
     return json({ ok: true });
   }
