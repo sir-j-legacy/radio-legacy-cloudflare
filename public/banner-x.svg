@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160" viewBox="0 0 640 160">
+  <defs><clipPath id="r"><rect width="640" height="160" rx="14"/></clipPath></defs>
+  <g clip-path="url(#r)">
+    <rect width="640" height="160" fill="#1a1a1a"/>
+    <rect width="8" height="160" fill="#ffffff"/>
+    <g transform="translate(38,47) scale(2.75) translate(0,0)" fill="#ffffff"><path d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"/></g>
+    <text x="130" y="72" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700" fill="#ffffff">SIR-J</text>
+    <text x="130" y="110" font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#c0c0c0">X (Twitter)</text>
+  </g>
+</svg>

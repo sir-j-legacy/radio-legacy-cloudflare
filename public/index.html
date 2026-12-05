@@ -107,9 +107,15 @@
   }
   .error { color: var(--red); font-size: 14px; margin-top: 8px; min-height: 18px; }
 
-  /* ---- footer stats (visitors in chat) ---- */
-  .stats { flex: none; text-align: center; font-size: 13px; color: var(--silver); padding: 10px 0 2px; letter-spacing: 0.5px; }
+  /* ---- footer stats (visitors in chat) ----
+     One line, never wrapped: in Chrome the footer used to wrap so
+     VISITORS landed on its own line. white-space: nowrap keeps it on
+     one line, and the fluid font-size shrinks it on narrow screens
+     (phones / narrow Chrome windows) so it still fits instead of
+     overflowing. Text and order unchanged. */
+  .stats { flex: none; text-align: center; font-size: clamp(10px, 2.8vw, 13px); color: var(--silver); padding: 10px 0 2px; letter-spacing: 0.5px; white-space: nowrap; }
   .stats .on { color: var(--red); font-weight: bold; }
+  @media (max-width: 480px) { .stats { letter-spacing: 0; } }
 
   /* ---- chat ---- */
   .chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -166,16 +172,26 @@
      big enough. Standalone images on the page background — NOT panels
      (the user explicitly rejected link panels). The image width follows
      the side space, so it never overlaps the centre column. Hidden on
-     phones and smaller PCs. */
+     phones and smaller PCs.
+     Shown only from 1900 px up (was 1700): at 1700-1900 px the side
+     space is only 250-350 px wide, so the banners sat almost on the
+     centre column — that is what the user saw as covering a bit of the
+     chat list. The columns now run top-to-bottom and scroll instead of
+     being vertically centred and fixed: with many more platform banners
+     the column is taller than the screen, and a centred fixed column
+     would cut the top/bottom banners off with no way to reach them.
+     The 60 px gutter keeps a clear gap to the centre column. */
   .sidevisuals { display: none; }
-  @media (min-width: 1700px) {
+  @media (min-width: 1900px) {
     .sidevisuals {
-      display: block; position: fixed; top: 50%; transform: translateY(-50%);
-      width: calc((100vw - 1200px) / 2 - 40px); max-width: 320px; min-width: 190px;
+      display: block; position: fixed; top: 12px; bottom: 12px;
+      overflow-y: auto; scrollbar-width: none;
+      width: calc((100vw - 1200px) / 2 - 60px); max-width: 320px; min-width: 190px;
       z-index: 5;
     }
-    .sidevisuals.left { left: 20px; }
-    .sidevisuals.right { right: 20px; }
+    .sidevisuals::-webkit-scrollbar { display: none; }
+    .sidevisuals.left { left: 30px; }
+    .sidevisuals.right { right: 30px; }
     .sidevisuals a { display: block; margin-bottom: 12px; }
     .sidevisuals a:last-child { margin-bottom: 0; }
     .sidevisuals a img { display: block; width: 100%; height: auto; border-radius: 14px; }
@@ -185,14 +201,23 @@
 <body>
 <!-- side visuals (wide screens only): banner images linking to SIR-J on other platforms -->
 <aside class="sidevisuals left" aria-label="Listen">
+  <a href="https://open.spotify.com/playlist/37i9dQZF1E4vUUoK6tOJC6" target="_blank" rel="noopener"><img src="banner-spotify-playlist.svg" alt="SIR-J Radio playlist on Spotify"></a>
   <a href="https://open.spotify.com/artist/3J1cUyl1RIsHp4eLQ8Nmq6" target="_blank" rel="noopener"><img src="banner-spotify.svg" alt="SIR-J on Spotify"></a>
   <a href="https://music.apple.com/us/artist/sir-j/1655345932" target="_blank" rel="noopener"><img src="banner-applemusic.svg" alt="SIR-J on Apple Music"></a>
   <a href="https://www.youtube.com/@SIR-JOFFICIAL" target="_blank" rel="noopener"><img src="banner-youtube.svg" alt="SIR-J on YouTube"></a>
   <a href="https://play.anghami.com/artist/221592" target="_blank" rel="noopener"><img src="banner-anghami.svg" alt="SIR-J on Anghami"></a>
+  <a href="https://bandzone.cz/sir" target="_blank" rel="noopener"><img src="banner-bandzone.svg" alt="SIR-J on Bandzone"></a>
+  <a href="https://www.tiktok.com/@alordofrap" target="_blank" rel="noopener"><img src="banner-tiktok.svg" alt="SIR-J on TikTok"></a>
 </aside>
 <aside class="sidevisuals right" aria-label="Follow and shop">
   <a href="https://www.instagram.com/alordofrap" target="_blank" rel="noopener"><img src="banner-instagram.svg" alt="SIR-J on Instagram"></a>
   <a href="https://www.facebook.com/ALORDOFRAP" target="_blank" rel="noopener"><img src="banner-facebook.svg" alt="SIR-J on Facebook"></a>
+  <a href="https://t.me/alordofrap" target="_blank" rel="noopener"><img src="banner-telegram.svg" alt="SIR-J on Telegram"></a>
+  <a href="https://www.twitch.tv/arystokrattv" target="_blank" rel="noopener"><img src="banner-twitch.svg" alt="ArystokratTV on Twitch"></a>
+  <a href="https://x.com/witenigga" target="_blank" rel="noopener"><img src="banner-x.svg" alt="SIR-J on X"></a>
+  <a href="https://www.linkedin.com/in/alordofrap" target="_blank" rel="noopener"><img src="banner-linkedin.svg" alt="SIR-J on LinkedIn"></a>
+  <a href="https://www.pinterest.com/alordofrap" target="_blank" rel="noopener"><img src="banner-pinterest.svg" alt="SIR-J on Pinterest"></a>
+  <a href="https://www.snapchat.com/add/alordofrap" target="_blank" rel="noopener"><img src="banner-snapchat.svg" alt="SIR-J on Snapchat"></a>
   <a href="https://sir-j.shop" target="_blank" rel="noopener"><img src="banner-shop.svg" alt="SIR-J.SHOP official shop"></a>
 </aside>
 <div class="wrap">
@@ -662,13 +687,16 @@
   var nowPlayingEl = $('nowPlaying');
   var currentTitle = '';
   function loadNowPlaying() {
+    if (document.hidden) return; // a background tab must not burn KV ops
     fetch('/api/nowplaying').then(function (r) { return r.json(); }).then(function (d) {
       var t = d && d.title ? d.title : '';
       if (t && t !== currentTitle) { currentTitle = t; nowPlayingEl.textContent = t; }
     }).catch(function () { /* keep the old title on screen if a refetch fails */ });
   }
   loadNowPlaying();
-  setInterval(loadNowPlaying, 20000);
+  // 60 s, not 20 s: songs last minutes and the server now caches the
+  // title for 2 minutes, so polling faster only burns KV reads/writes.
+  setInterval(loadNowPlaying, 60000);
 
   // ---- footer stats (listeners / moderators / SIR-J / total visitors) ----
   var statsEl = $('statsBar');
@@ -686,7 +714,9 @@
     }).catch(function () { /* keep the old numbers on screen if a refetch fails */ });
   }
   loadStats();
-  setInterval(loadStats, 15000);
+  // 60 s, not 15 s: the footer counts change slowly, and each stats
+  // call costs 2 KV reads. Polling every minute still keeps them live.
+  setInterval(loadStats, 60000);
 
   // ---- boot ----
   if (token) {
