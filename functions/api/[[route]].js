@@ -19,7 +19,13 @@ const OWNER_NICK = 'sir-j'; // case-insensitive
 const OWNER_EMAIL = 'SIR-J@EMAIL.CZ'; // case-insensitive — only this e-mail can sign in as SIR-J
 const STREAM_URL = 'https://hello.citrus3.com:2020/9012/stream'; // official Radio Legacy stream (from the station's public page)
 const NOWPLAYING_KEY = 'nowplaying';
-const NOWPLAYING_TTL_MS = 20000;
+// 2 minutes, not 20 s: a song lasts minutes, so caching the title longer
+// is invisible to listeners but cuts KV writes ~6x. The old 20 s TTL
+// wrote the now-playing key on nearly every poll while any tab was open
+// (~180 writes/hour), and KV free tier allows only 1,000 writes/day —
+// that burn is what pushed the account to 50% of its daily KV limit
+// by the afternoon of 4 Dec 2026 (Cloudflare e-mail, reset 5 Dec 00:00 UTC).
+const NOWPLAYING_TTL_MS = 120000;
 const BAN_MODERATOR_MS = 24 * 60 * 60 * 1000;
 const BAN_OWNER_MS = 72 * 60 * 60 * 1000;
 const STATE_KEY = 'state';
